@@ -18,6 +18,9 @@ pillow==11.3.0
 # ------ Word 生成 ------ #
 python-docx==1.2.0
 
+# ------ Excel 读写：班级名单导入 + 平时成绩导出 ------ #
+openpyxl==3.1.5
+
 # ------ 没有 adb 时的鼠标兜底通道 ------ #
 PyAutoGUI==0.9.54
 PyGetWindow==0.0.9

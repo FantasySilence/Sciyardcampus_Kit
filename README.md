@@ -1,5 +1,7 @@
 # 数苑校园工具包（Sciyardcampus Kit）
 
+> 版本 **1.1.0** · Windows 桌面应用 · MIT License
+
 ## 1. 简介
 
 数苑校园的试卷只在 App / 网页里能看，想整理成可编辑的题库要一题题截图、抄写。
@@ -31,7 +33,7 @@ MuMu 模拟器（数苑校园 App，试卷预览页）
 | 工具 | 状态 | 说明 |
 |---|---|---|
 | 采集导出 `export` | ✅ 可用 | 采集 → 自动 OCR → 预览检查 → 导出 Word → 历史 |
-| 平时成绩登记 `regular_scores` | ✅ 可用 | 上传班级名单 → 抓取成绩管理界面 → 同步完成状态 → 导出 Excel |
+| 平时成绩登记 `regular_scores` | ✅ 可用 | 上传班级名单 → 抓取作业成绩 → 按学号同步 → 导出逐人完成表 |
 | 测试成绩登记 `exam_scores` | 🚧 占位 | 页面 + 后端插件骨架，`check` 返回 `NOT_IMPLEMENTED`，不写任何数据 |
 
 左栏工具图标下方的「敬请期待」是后续工具的入口占位，点击只提示，不做任何操作。
@@ -146,7 +148,7 @@ adb 不用单独装：应用按「设置里的路径 → `PATH` → MuMu 常见�
 
 #### 第 ③ 步：导出 Word
 
-![导出与版式预览](docs/screenshot-export.png)
+![导出 Word](docs/screenshot-export.png)
 
 1. 确认**输出文件名**（默认 `resources/word_output/<卷名>.docx`）；
 2. 点「**预览 Word**」：右侧按 A4 分页显示将要导出的内容，含每页页码、
@@ -172,14 +174,14 @@ adb 不用单独装：应用按「设置里的路径 → `PATH` → MuMu 常见�
 ### 6.2 平时成绩登记 `regular_scores`
 
 只登记“完成 / 未完成”，**不统计、也不保留分数**：名单里的人数是唯一准绳，
-成绩管理界面只用来回答“这个人这次作业完成了吗”。
+成绩管理界面只用来回答“这位同学这次作业完成了吗”。
 下面三张截图使用**示例数据**（班级、学号、姓名均为虚构），不是任何真实学生名单。
 
 #### 第 ① 步：班级名单
 
 ![平时成绩登记](docs/screenshot-regular-scores.png)
 
-1. 点「**上传名单**」选文件（可多选），支持 `.xlsx` / `.xlsm` / `.csv` / `.txt`；
+1. 点「**上传名单**」选文件（可多选），也支持「选择文件…」；支持 `.xlsx` / `.xlsm` / `.csv` / `.txt`；
 2. 识别规则：
    - 表头里有「学号」「姓名」就按列名映射，顺序随便；
    - 没有表头时按“第一列学号、第二列姓名”兜底；
@@ -189,13 +191,14 @@ adb 不用单独装：应用按「设置里的路径 → `PATH` → MuMu 常见�
 4. 列表里能看到每个班的人数、已完成、完成率，可单独删除或清空。
 
 学号一律按文本处理：Excel 里存成数字的 `2021010101` 不会变成 `2021010101.0`。
+班级名取自已上传的文件名或表格里的「班级」列，不会变成临时文件名。
 
 #### 第 ② 步：抓取成绩管理界面
 
 ![抓取成绩表](docs/screenshot-regular-fetch.png)
 
 > **重要**：请停在「**作业**」标签页（能看见 `(01)(02)(03)…` 分数列的那一页）再抓取。
-> 「总评」汇总页的分数是加权后的结果，抓它会把大家都判错。
+> 「总评」汇总页的分数是加权结果，抓它会把大家都判错。
 
 1. 建议先在「选择班级」里勾选要登记的班级（可多选），进入成绩表后再点「连接模拟器」；
 2. 「**抓取屏数**」保持 `0` = 一直往下抓到列表到底（推荐；一门课常上百人）；
@@ -210,11 +213,13 @@ adb 不用单独装：应用按「设置里的路径 → `PATH` → MuMu 常见�
    - **待确认的行**会整行标黄、左边一条琥珀色竖线、前面一个 ⚠；
      顶部有「待确认 N 行」提示和「只看待确认」筛选，处理完再同步；
 5. 点「**同步到名单**」把格子写回班级名单：
-   - **只按学号匹配**（不再按姓名猜）；同一个学号在多个班里出现时不猜，列进「需要人工确认」；
+   - **只按学号匹配**；同一个学号在多个班里出现时不猜，列进「需要人工确认」；
    - 名单里没有的行列进「名单里没有的 N 行」；
    - 只写“完成 / 未完成”，**分数不会写进任何地方**；
    - 「只写完成，不写未完成」（默认关）打开后，只有打勾的格子会被写入，
      其余保持名单原样——适合多次分批抓取时避免误清空。
+
+任务结束后进度条会停在满格，不会继续来回移动。
 
 #### 第 ③ 步：预览与导出
 
@@ -238,7 +243,7 @@ adb 不用单独装：应用按「设置里的路径 → `PATH` → MuMu 常见�
 
 抓取是“表里有什么列就登记什么列”。如果界面里已经有 (01)~(05)，一次抓取就全有了；
 如果只有一部分，可以**分几次抓、分次同步**——每次只写自己抓到的那一列，
-已有列不受影响（列表的顺序按「第N次作业」自动排列）。
+已有列不受影响（列表按「第N次作业」自动排序，且不会出现重复列）。
 
 ### 6.3 测试成绩登记 `exam_scores`（占位）
 
@@ -275,7 +280,7 @@ adb 不用单独装：应用按「设置里的路径 → `PATH` → MuMu 常见�
 │  ├─ row_paper/<卷名>/pngs|txts 整卷产物
 │  ├─ word_output/*.docx         导出的 Word
 │  ├─ score_output/*.xlsx        导出的平时成绩
-│  └─ score_shots/<批次>/        抓取成绩表时留下的截图
+│  └─ score_shots/<批次>/        抓取成绩时的截图
 └─ .scikit/
    ├─ settings/                  工具设置、偏好、班级名单（regular_scores_*.json）
    ├─ backups/                   设置自动备份（保留 5 份）
@@ -307,7 +312,7 @@ adb 不用单独装：应用按「设置里的路径 → `PATH` → MuMu 常见�
 | 识别 | Tesseract 5（外部进程，`chi_sim`） |
 | 截图 / 操作 | adb（默认）或 PyAutoGUI + PyGetWindow（显式开启的兜底） |
 | 打包 | PyInstaller onedir |
-| 质量 | pytest（96 项）、ruff、vue-tsc |
+| 质量 | pytest（102 项）、ruff、vue-tsc |
 
 ### 8.2 架构
 
@@ -338,16 +343,31 @@ Sciyardcampus_Kit/
 │  ├─ paths.py                  资源 / 前端 / AppData 路径
 │  ├─ platform/                 与业务无关：locator/store/schema/registry/params/storage
 │  ├─ device/                   adb、鼠标兜底、模拟器窗口 / DPI
-│  ├─ pipeline/                 切题、OCR、版面、文字整理、Word、名单解析、成绩表、Excel
-│  └─ tools/export|exam_scores|regular_scores/
+│  ├─ pipeline/                 切题、OCR、版面、文字整理、Word、产物扫描
+│  └─ tools/export|publish|exam_scores|regular_scores/
 ├─ web/src/                     App.vue、platform/、ui/、tools/<id>/
-├─ tests/                       96 项 pytest
+├─ tests/                       61 项 pytest
 ├─ packaging/                   PyInstaller spec + build.ps1
 ├─ resources/                   version.json、app.ico
 └─ docs/                        README 截图
 ```
 
-### 8.3 新增一个工具
+### 8.3 关键约定
+
+1. **常量只在 `src/scikit/const.py`**：其它模块 `from scikit import const`，
+   业务代码里不出现魔法数字 / 字符串；
+2. **工具之间零 import**：`tools/export`、`tools/exam_scores`、`tools/regular_scores`
+   互不引用，由 `tools/__init__.py` 统一注册；
+3. **pipeline 不 import webview、不 print、不读设置**：I/O 全部走参数注入；
+4. **所有外部子进程隐藏窗口**：adb / Tesseract 使用 `CREATE_NO_WINDOW` + 超时；
+5. **导出以 session 为准**：只认 `included` + `exportMode`，保证预览所见即导出内容；
+6. **预览与导出同源**：`docx.plan_questions()` 是 Word 内容的唯一规则源，
+   导出前预览与真正写 docx 都读它，避免两套规则漂移；
+7. **所有公开 API 返回信封**：`{ok:true,data}` / `{ok:false,error:{code,message,detail}}`；
+8. **平时成绩只认学号**：成绩表不解析姓名，预览的姓名按学号取自名单，
+   去重与匹配都只按学号，避免 OCR 认错中文名造成张冠李戴。
+
+### 8.4 新增一个工具
 
 1. `src/scikit/tools/<id>/` 下加 `__init__.py`（或 `manifest.py` + `actions.py`）：
    定义 `ToolManifest`（id / name_key / icon / order / schema / actions）与 `HANDLERS`；
@@ -357,10 +377,10 @@ Sciyardcampus_Kit/
 4. 需要图标时在 `web/src/App.vue` 的 `ICONS` 里补一条 SVG path；
 5. 补测试（`tests/test_<id>.py`）并确认 `test_boundaries.py` 仍通过。
 
-### 8.4 测试与检查
+### 8.5 测试与检查
 
 ```powershell
-# 后端全量（96 项，含 Tesseract 集成）
+# 后端全量（102 项，含 Tesseract 集成）
 .venv\Scripts\python.exe -m pytest tests -q
 
 # 跳过需要 Tesseract 的用例
@@ -383,21 +403,10 @@ npm run build
 | `test_session.py` / `test_jobs.py` | 会话与批量呈现方式、任务进度 / 取消 / 互斥 |
 | `test_api.py` / `test_paths.py` | 信封、设置、工具清单、数据目录 |
 | `test_roster.py` | 名单解析：xlsx / csv / txt、表头识别、多班级拆分、去重 |
-| `test_scores.py` | 成绩表按列解析（坐标归列）、0 分判定、学号 / 姓名匹配 |
-| `test_regular_scores.py` | 平时成绩登记端到端：导入 → 抓取 → 同步 → 预览 → 导出 |
+| `test_scores.py` | 成绩表按列解析（坐标归列）、0 分判定、只按学号匹配 |
+| `test_regular_scores.py` | 平时成绩登记端到端：导入 → 抓取 → 同步 → 导出 |
 | `test_placeholder.py` | 剩余占位工具（测试成绩登记） |
 | `test_boundaries.py` | 工具互不 import、pipeline 无 webview / print |
-
-### 8.5 打包
-
-```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build.ps1
-# 产物：dist\Sciyardcampus_Kit\Sciyardcampus_Kit.exe
-```
-
-- onedir；`web/dist` 与 `resources` 一起打包；
-- PyInstaller 中间产物写 `.temp/build`，不污染仓库；
-- 打包前脚本会先跑 `npm run build`，确保 exe 里是最新前端。
 
 ## 9. 归属与许可
 
@@ -420,24 +429,7 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 - 公式 / 表格 / 图形默认在 Word 里贴原图，不是可编辑公式；改成文字时 OCR 精度有限；
 - 比一屏还高的题会跳过并提示，需要手动补截；
 - 导出前的版式预览是近似排版（1 厘米 = 36 像素），实际分页以 Word 打开为准；
-- 平时成绩登记靠 OCR 读成绩管理界面：界面版式差别大或字号小的时候需要手工修正临时表格；
+- 平时成绩登记靠 OCR 读成绩管理界面：版式差别大或字号小时需要手工修正临时表格；
   它只登记完成与否，不解析、不统计分数；
 - 测试成绩登记尚未实现，只有占位骨架；
 - 单实例锁与关闭时任务确认尚未实现：退出应用会中断后台任务（已写出的产物保留）。
-
-## 11. 常见问题
-
-| 现象 | 处理 |
-|---|---|
-| 启动提示「前端资源缺失」 | `cd web && npm install && npm run build` |
-| adb 无设备 | 启动 MuMu → 点「连接」`127.0.0.1:16384` → `adb devices` 确认 |
-| OCR 不可用 | 安装 Tesseract + `chi_sim`；设置里指定 `tesseract.exe` |
-| 截图报 `ADB_CAPTURE_FAILED` | 模拟器没启动 / 掉线；重新 connect；确认分辨率 1600×900 |
-| 题卡识别不到 | 确认停在试卷预览页，标题行有红色「（x分）」 |
-| 采集很慢 | 属正常：滚动 + 每题标题 OCR；可减少题量 |
-| 名单解析不到学生 | 表里要有「学号」「姓名」两列，或第一列学号、第二列姓名；学号至少 4 位 |
-| 抓取成绩表解析不出人 | 确认停在成绩管理页、画面能看到学号；设置里调「学号最少位数」 |
-| 同步后有人没变 | 看「名单里没有的 N 行」和「需要人工确认」；同名多人的行不会自动登记 |
-| 导出提示同名文件 | 勾选「允许覆盖同名 Word / Excel」，或改文件名 |
-| 打包后没图标 / 没前端 | 检查 `web/dist` 存在、spec 的 datas 与 hiddenimports |
-| 找不到数据 | 设置 → 数据与存储；源码默认仓库根，exe 默认 exe 同级 |

@@ -235,3 +235,6 @@ resources/row_pngs/
 resources/row_txt/
 resources/row_paper/
 resources/word_output/
+# 平时成绩登记：导出的 Excel 与抓取成绩时的截图
+resources/score_output/
+resources/score_shots/

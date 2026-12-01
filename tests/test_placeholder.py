@@ -4,15 +4,15 @@
 # @IDE: Visual Studio Code & PyCharm                                 #
 # @Python: 3.12.7                                                    #
 # ================================================================== #
-# @Description: 占位工具测试：作业发布 / 测试成绩 / 平时成绩           #
+# @Description: 占位工具测试：测试成绩 / 平时成绩                      #
 # ================================================================== #
-# 三个工具都只提供骨架：check 明确返回 available=false，且不写任何数据。
+# 占位工具只提供骨架：check 明确返回 available=false，且不写任何数据。
 
 from __future__ import annotations
 
 import pytest
 
-PLACEHOLDERS = ["publish", "exam_scores", "regular_scores"]
+PLACEHOLDERS = ["exam_scores"]
 
 
 @pytest.mark.parametrize("tool_id", PLACEHOLDERS)

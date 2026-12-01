@@ -16,7 +16,6 @@ def test_app_state_lists_all_tools(api) -> None:
     data = result["data"]
     assert [tool["id"] for tool in data["tools"]] == [
         "export",
-        "publish",
         "exam_scores",
         "regular_scores",
     ]

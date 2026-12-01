@@ -33,6 +33,9 @@ class ArtifactPaths:
         self.row_txt_dir = self.resources_dir / const.ROW_TXT_DIR_NAME
         self.row_paper_dir = self.resources_dir / const.ROW_PAPER_DIR_NAME
         self.word_output_dir = self.resources_dir / const.WORD_OUTPUT_DIR_NAME
+        # 平时成绩登记：导出的 Excel 与抓取截图
+        self.score_output_dir = self.resources_dir / const.SCORE_OUTPUT_DIR_NAME
+        self.score_shots_dir = self.resources_dir / const.SCORE_SHOTS_DIR_NAME
 
         # 应用私有目录：设置、会话、探针图、缩略图、OCR 临时图
         self.scikit_dir = self.root / const.SCIKIT_DIR_NAME
@@ -52,6 +55,8 @@ class ArtifactPaths:
             self.row_txt_dir,
             self.row_paper_dir,
             self.word_output_dir,
+            self.score_output_dir,
+            self.score_shots_dir,
             self.settings_dir,
             self.sessions_dir,
             self.probe_dir,
@@ -125,6 +130,22 @@ class ArtifactPaths:
             name += const.DOCX_SUFFIX
         self.word_output_dir.mkdir(parents=True, exist_ok=True)
         return self.word_output_dir / name
+
+    def score_path(self, filename: str) -> Path:
+        """平时成绩 Excel 输出路径；只接受文件名，自动补 .xlsx。"""
+
+        name = self.safe_filename(filename)
+        if not name.lower().endswith(const.XLSX_SUFFIX):
+            name += const.XLSX_SUFFIX
+        self.score_output_dir.mkdir(parents=True, exist_ok=True)
+        return self.score_output_dir / name
+
+    def score_shot_dir(self, batch_id: str) -> Path:
+        """一次抓取的截图目录：resources/score_shots/<批次id>/。"""
+
+        folder = self.score_shots_dir / self.safe_name(batch_id, "批次号")
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
 
     # ------ 相对路径 / 媒体 ------ #
     def rel(self, path: str | Path) -> str:

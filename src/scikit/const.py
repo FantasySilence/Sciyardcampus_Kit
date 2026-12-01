@@ -41,6 +41,9 @@ ROW_PNGS_DIR_NAME = "row_pngs"
 ROW_TXT_DIR_NAME = "row_txt"
 ROW_PAPER_DIR_NAME = "row_paper"
 WORD_OUTPUT_DIR_NAME = "word_output"
+# 平时成绩登记：导出的 Excel 与抓取时留下的截图
+SCORE_OUTPUT_DIR_NAME = "score_output"
+SCORE_SHOTS_DIR_NAME = "score_shots"
 
 PAPER_PNGS_SUBDIR = "pngs"
 PAPER_TXTS_SUBDIR = "txts"
@@ -96,7 +99,10 @@ MAX_FILENAME_LENGTH = 120
 PNG_SUFFIX = ".png"
 TXT_SUFFIX = ".txt"
 DOCX_SUFFIX = ".docx"
+XLSX_SUFFIX = ".xlsx"
 IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp"})
+# 班级名单允许的扩展名（.xls 属于旧二进制格式，openpyxl 读不了）
+ROSTER_SUFFIXES = frozenset({".xlsx", ".xlsm", ".csv", ".txt"})
 
 # ================================================================== #
 # @Description: 本地 HTTP 与缩略图                                    #
@@ -192,6 +198,81 @@ EXPORT_MODES = ("auto", "text", "image")
 DEFAULT_EXPORT_MODE = "auto"
 # 单题文字编辑上限：防止把超大文本塞进会话/Word
 MAX_TEXT_EDIT_LENGTH = 200000
+
+# ================================================================== #
+# @Description: 平时成绩登记                                          #
+# ================================================================== #
+# 只登记“完成 / 未完成”，不统计分数：从模拟器成绩管理界面抓下来的表格
+# 只用来判断某位学生这次有没有完成，名单里的人数是唯一的准绳。
+MAX_ROSTER_ROWS = 3000
+MAX_SCORE_ROWS = 3000
+SCORE_STATUS_MAX_LENGTH = 40
+
+# 名单表头识别（大小写与空格不敏感）
+ROSTER_SID_HEADERS = ("学号", "学籍号", "学生学号", "学生编号", "考生号", "编号", "sid", "id")
+ROSTER_NAME_HEADERS = ("姓名", "学生姓名", "名字", "name")
+ROSTER_CLASS_HEADERS = ("班级", "班级名称", "教学班", "行政班", "class")
+# 表头行最多往下找这么多行，找不到就按“第一列学号、第二列姓名”处理
+ROSTER_HEADER_SCAN_ROWS = 8
+
+# OCR 行解析：学号至少几位、姓名允许的字符
+SCORE_SID_MIN_LEN = 6
+SCORE_SID_MAX_LEN = 24
+SCORE_SID_PATTERN = r"[0-9A-Za-z]{%d,%d}"
+SCORE_NAME_PATTERN = r"[\u4e00-\u9fa5\u00b7]{2,8}"
+# 表头/按钮一类的噪音行，整行跳过
+SCORE_NOISE_WORDS = (
+    "学号",
+    "姓名",
+    "序号",
+    "班级",
+    "状态",
+    "成绩",
+    "操作",
+    "导出",
+    "全部",
+    "筛选",
+    "搜索",
+    "输入",
+    "显示",
+    "隐藏",
+    # 数苑成绩管理界面的标签页与列名
+    "总评",
+    "作业",
+    "测试",
+    "考试",
+    "平均",
+    "排名",
+    "学分",
+    "绩点",
+)
+# 完成判定：每次作业那一列“有非零分数”才算完成（0 分与空白都算未完成）
+SCORE_TOTAL_WORDS = ("总评", "总分")
+# 表头里作业列的序号：(01) [03] 01 —— 取数字 N，命名成“第N次作业”
+SCORE_ASSIGNMENT_LABEL = "第{}次作业"
+# 抓取屏数：0 = 一直抓到列表到底（真实班级动辄上百行，固定屏数容易漏人）
+SCORE_SCREENS_AUTO = 0
+# 自动模式的安全上限，防止列表无限加载时任务跑不停
+SCORE_SCREENS_MAX_AUTO = 60
+# 连续多少帧画面不变才判定“到底”：偶尔一次滑动失败不算到底
+SCORE_STILL_LIMIT = 3
+# 判定到底前加大滑动距离，确认真的没有更多学生
+SCORE_STILL_SCROLL_RATIO = 0.95
+# 完成判定关键词：只用来给个初值，最终由老师在临时表格里确认
+SCORE_DONE_KEYWORDS = ("已完成", "已交", "已提交", "已批阅", "完成", "通过", "√", "✓")
+SCORE_NOT_DONE_KEYWORDS = (
+    "未完成",
+    "未交",
+    "未提交",
+    "未批阅",
+    "未开始",
+    "缺交",
+    "未通过",
+    "×",
+    "✗",
+)
+# 全角数字/字母 -> 半角，OCR 经常混着出
+FULLWIDTH_OFFSET = 0xFEE0
 
 # 公式里的排版符号 -> LaTeX
 MATH_SYMBOLS = {
@@ -328,6 +409,13 @@ DEFAULT_TUNING = {
     "pages": 200,
     "warmup": 2.0,
     "png_types": DEFAULT_PNG_TYPES,
+    # 平时成绩：抓取成绩管理界面
+    "score_screens": SCORE_SCREENS_AUTO,
+    # 单次只滚 0.35 屏：一屏 10 行时约滚 4~5 行，相邻两屏一定有重叠，
+    # 不会把正好落在屏幕上下边缘的行跳过去（实测 0.55 屏仍会漏掉边界行）
+    "score_scroll_ratio": 0.35,
+    "score_settle": 1.5,
+    "score_sid_min_len": SCORE_SID_MIN_LEN,
 }
 
 # ================================================================== #
@@ -381,6 +469,15 @@ EXPORT_FIELD_LIMITS = {
     "shape.figureSpan": (10, 900, 10, 4, ""),
     "shape.lineGap": (0, 20, 1, 4, ""),
     "word.fontSize": (5, 30, 0.5, 1, "磅"),
+}
+
+# 平时成绩登记的设置范围（字段少，单独一张表，避免和采集导出混在一起）
+REGULAR_SCORES_FIELD_LIMITS = {
+    "capture.screens": (0, 50, 1, 0, "屏"),
+    "capture.scrollRatio": (0.2, 1, 0.05, 2, ""),
+    "capture.settle": (0.2, 10, 0.2, 1, "秒"),
+    "capture.sidMinLen": (4, SCORE_SID_MAX_LEN, 1, 0, "位"),
+    "ocr.timeout": (10, 300, 5, 0, "秒"),
 }
 
 APP_PREFS_DEFAULT = {
@@ -469,5 +566,26 @@ DEFAULT_EXPORT_SETTINGS = {
         "fontSize": DEFAULT_TUNING["word_font_size"],
         "titleSuffix": DEFAULT_TUNING["word_title_suffix"],
         "questionTitle": DEFAULT_TUNING["word_question_title"],
+    },
+}
+
+# 平时成绩登记的出厂设置：只留抓取成绩表必需的设备 / 抓取 / OCR 三组
+DEFAULT_REGULAR_SCORES_SETTINGS = {
+    "device": {
+        "adbPath": "",
+        "serial": "",
+        "connectAddress": ADB_DEFAULT_ADDRESS,
+    },
+    "capture": {
+        "screens": DEFAULT_TUNING["score_screens"],
+        "scrollRatio": DEFAULT_TUNING["score_scroll_ratio"],
+        "settle": DEFAULT_TUNING["score_settle"],
+        "sidMinLen": DEFAULT_TUNING["score_sid_min_len"],
+    },
+    "ocr": {
+        "tesseractPath": "",
+        "lang": DEFAULT_TUNING["ocr_lang"],
+        "config": DEFAULT_TUNING["ocr_config"],
+        "timeout": DEFAULT_TUNING["ocr_timeout"],
     },
 }

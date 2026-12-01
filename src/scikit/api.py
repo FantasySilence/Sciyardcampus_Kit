@@ -129,20 +129,26 @@ class Api:
         return envelope(self._rt.jobs.active)
 
     # ------ 环境 ------ #
-    def env_check(self) -> dict:
-        """自检 adb / Tesseract / 数据目录。"""
+    def env_check(self, tool: str = "export") -> dict:
+        """自检 adb / Tesseract / 数据目录；tool 决定用哪套设备与 OCR 设置。"""
 
         def run() -> dict:
-            settings = self._ctx.settings("export")
+            settings = self._ctx.settings(self._tool_id(tool))
             return self._rt.env.check(settings)
 
         return envelope(run)
 
-    def device_connect(self, address: str = "") -> dict:
-        """执行 adb connect 并返回设备列表。"""
+    def _tool_id(self, tool: str) -> str:
+        """工具 id 兜底：认不出来就按采集导出的设置来，避免状态灯变灰。"""
+
+        value = str(tool or "").strip()
+        return value if value in self._registry.ids() else "export"
+
+    def device_connect(self, address: str = "", tool: str = "export") -> dict:
+        """执行 adb connect 并返回设备列表；tool 决定用哪套设备设置。"""
 
         def run() -> dict:
-            settings = self._ctx.settings("export")
+            settings = self._ctx.settings(self._tool_id(tool))
             return self._rt.env.connect(address, settings)
 
         return envelope(run)

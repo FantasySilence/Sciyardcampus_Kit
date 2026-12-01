@@ -157,6 +157,74 @@ class TesseractOcr:
             )
         return result.stdout.decode("utf-8", "replace")
 
+    def words(
+        self, image: Image.Image, lang: str | None = None, config: str | None = None
+    ) -> list[dict]:
+        """
+        识别并返回**带坐标的词**，供需要“按列对齐”的场景使用（成绩表）。
+
+        成绩表里空格子很常见，只靠文本顺序会把分数对错列，
+        所以这里拿 tesseract 的 TSV 输出，后续按 x 坐标归属到列。
+        返回：[{"text", "left", "top", "width", "height", "conf", "line"}]
+        """
+
+        use_lang = lang or const.DEFAULT_TUNING["ocr_lang"]
+        use_config = config or const.DEFAULT_TUNING["ocr_config"]
+        self.ensure_lang(use_lang)
+
+        self._tmp_dir.mkdir(parents=True, exist_ok=True)
+        tmp = self._tmp_dir / f"ocr-{uuid.uuid4().hex}.png"
+        try:
+            image.convert("RGB").save(tmp, format="PNG")
+            args = [str(tmp), "stdout", "-l", use_lang, *use_config.split(), "tsv"]
+            result = self._run(args)
+        finally:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+        if result.returncode != 0:
+            detail = result.stderr.decode("utf-8", "replace").strip()
+            raise AppError(
+                "TESSERACT_FAILED",
+                "Tesseract 识别失败",
+                detail[-const.OCR_ERROR_DETAIL_LIMIT:],
+            )
+        return parse_tsv(result.stdout.decode("utf-8", "replace"))
+
+
+def parse_tsv(output: str) -> list[dict]:
+    """
+    解析 tesseract 的 TSV 输出，只保留词（level 5）那一层。
+
+    line 用 (block, par, line) 三元组标识同一行，后续按行分组。
+    """
+
+    words: list[dict] = []
+    for row in output.splitlines()[1:]:
+        parts = row.split("\t")
+        if len(parts) < 12 or parts[0] != "5":
+            continue
+        text = parts[11].strip()
+        if not text:
+            continue
+        try:
+            words.append(
+                {
+                    "text": text,
+                    "line": (int(parts[2]), int(parts[3]), int(parts[4])),
+                    "left": int(parts[6]),
+                    "top": int(parts[7]),
+                    "width": int(parts[8]),
+                    "height": int(parts[9]),
+                    "conf": float(parts[10]),
+                }
+            )
+        except (TypeError, ValueError):
+            continue
+    return words
+
 
 def _parse_langs(output: str) -> list[str]:
     """从 `tesseract --list-langs` 的输出里挑出语言代码。"""

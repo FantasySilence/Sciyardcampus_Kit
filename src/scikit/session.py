@@ -16,8 +16,9 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from scikit import const
@@ -176,10 +177,28 @@ class SessionStore:
         return self.root / f"{value}.json"
 
 
-def _now() -> str:
-    """本地时间 ISO 字符串（微秒级，保证同一秒内多次保存也能正确排序）。"""
+_STAMP_LOCK = threading.Lock()
+_LAST_STAMP = ""
 
-    return datetime.now().isoformat(timespec="microseconds")
+
+def _now() -> str:
+    """
+    本地时间 ISO 字符串（微秒级），并保证严格递增。
+
+    同一微秒内连续保存两个会话时，updatedAt 会完全相同，
+    latest_for_scope() 的排序就变成“看运气”；这里手动推后 1 微秒。
+    """
+
+    global _LAST_STAMP
+    with _STAMP_LOCK:
+        value = datetime.now()
+        if _LAST_STAMP:
+            last = datetime.fromisoformat(_LAST_STAMP)
+            if value <= last:
+                value = last + timedelta(microseconds=1)
+        stamp = value.isoformat(timespec="microseconds")
+        _LAST_STAMP = stamp
+        return stamp
 
 
 def _normalize(item: dict, position: int) -> dict:

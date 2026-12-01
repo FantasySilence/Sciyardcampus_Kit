@@ -704,7 +704,7 @@ watch(
         </div>
 
         <div v-if="job.running.value || job.terminal.value" class="job">
-          <ProgressBar :progress="job.progress.value" />
+          <ProgressBar :progress="job.progress.value" :done="job.terminal.value" />
           <LogConsole class="job-log" :logs="job.logs.value" />
         </div>
       </div>

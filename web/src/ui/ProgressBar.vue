@@ -1,8 +1,10 @@
 <!--
   ProgressBar.vue —— 任务进度条
 
-  total 为空表示总量未知（采集到底才停），显示不确定进度动画；
+  total 为空表示总量未知（比如“一直抓到列表到底”），显示不确定进度动画；
   有 total 时按 current/total 计算宽度，并显示阶段与计数。
+  done：任务已经结束（成功 / 失败 / 取消），此时一律显示确定态，
+  不能再让“来回移动的亮条”继续动 —— 否则任务结束了进度条还在跑，看着像没结束。
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -12,26 +14,30 @@ import type { JobProgress } from '../platform/types'
 const props = defineProps<{
   progress: JobProgress | null
   elapsed?: number
+  done?: boolean
 }>()
 
 const percent = computed(() => {
   const value = props.progress
-  if (!value || !value.total) return 0
+  if (!value || !value.total) return props.done ? 100 : 0
   return Math.max(0, Math.min(100, Math.round((value.current / value.total) * 100)))
 })
 
-const indeterminate = computed(() => !props.progress?.total)
+// 结束态固定为确定进度：总量未知时收成满格，动画随之停下
+const indeterminate = computed(() => !props.done && !props.progress?.total)
 
 const text = computed(() => {
   const value = props.progress
   if (!value) return ''
-  if (!value.total) return `${value.current} 题`
+  if (!value.total) {
+    return props.done ? `共 ${value.current} 屏` : `${value.current} 屏…`
+  }
   return `${value.current} / ${value.total}`
 })
 </script>
 
 <template>
-  <div class="progress">
+  <div class="progress" :class="{ done }">
     <div class="progress-head">
       <span class="label">{{ progress?.label || '' }}</span>
       <span class="muted mono">{{ text }}</span>
@@ -82,6 +88,11 @@ const text = computed(() => {
 .track.indeterminate .bar {
   width: 32%;
   animation: slide 1.2s ease-in-out infinite;
+}
+
+/* 任务结束后不要再闪 */
+.progress.done .track.indeterminate .bar {
+  animation: none;
 }
 
 @keyframes slide {

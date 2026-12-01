@@ -243,6 +243,109 @@ export interface WordPreview {
   imageCount: number
 }
 
+// ------ 平时成绩登记 ------ //
+// “第N次作业 -> 是否完成”的格子表；只记完成与否，没有分数
+export type ScoreCells = Record<string, boolean>
+
+export interface ScoreStudent {
+  sid: string
+  name: string
+  // 任意一次作业完成即为 true（用于汇总）
+  done: boolean
+  cells: ScoreCells
+  status: string
+  source: string
+  updatedAt: string
+}
+
+export interface ScoreClassStats {
+  total: number
+  done: number
+  undone: number
+  rate: number
+}
+
+export interface ScoreClass {
+  id: string
+  name: string
+  source: string
+  sheet: string
+  createdAt: string
+  updatedAt: string
+  students: ScoreStudent[]
+  stats: ScoreClassStats
+}
+
+// 从模拟器成绩管理界面抓下来的一行（临时表格）
+export interface ScoreRow {
+  id: string
+  sid: string
+  name: string
+  cells: ScoreCells
+  done: boolean
+  status: string
+  // OCR 没能完整识别，需要人工确认
+  review: boolean
+  screen: number
+  raw: string
+}
+
+export interface ScoreScreen {
+  index: number
+  png: string
+  rows: number
+  added: number
+  columns?: number
+}
+
+export interface ScoreBatch {
+  id: string
+  createdAt: string
+  updatedAt: string
+  shotDir: string
+  // 表头解析出来的作业列，顺序即表格列顺序
+  columns: string[]
+  hasTotal: boolean
+  screens: ScoreScreen[]
+  rows: ScoreRow[]
+  warnings: string[]
+}
+
+export interface ScoreTotals {
+  classes: number
+  total: number
+  done: number
+  undone: number
+  rate: number
+  columns: string[]
+}
+
+export interface SyncReport {
+  rows: number
+  matched: number
+  applied: number
+  cells: number
+  unmatched: { sid: string; name: string; screen: number; status: string }[]
+  conflicts: { sid: string; name: string; reason: string; screen: number }[]
+  byClass: Record<string, { name: string; matched: number; applied: number }>
+}
+
+export interface ScoresState {
+  classes: ScoreClass[]
+  batch: ScoreBatch
+  totals: ScoreTotals
+  report?: SyncReport
+  imported?: { name: string; students: number }[]
+  errors?: string[]
+  cancelled?: boolean
+}
+
+export interface ScorePreview {
+  classes: ScoreClass[]
+  totals: ScoreTotals
+  filename: string
+}
+
 // ------ 任务 ------ //
 export interface JobLog {
   seq: number

@@ -329,7 +329,11 @@ onMounted(async () => {
           </div>
         </div>
 
-        <ProgressBar v-if="job.running.value || job.terminal.value" :progress="job.progress.value" />
+        <ProgressBar
+          v-if="job.running.value || job.terminal.value"
+          :progress="job.progress.value"
+          :done="job.terminal.value"
+        />
         <LogConsole class="log" :logs="job.logs.value" :show-head="false" />
       </div>
     </section>

@@ -8,7 +8,7 @@
   - 全局快捷键：Ctrl+1..9 切换工具、Ctrl+, 打开设置、Esc 关闭浮层。
 -->
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { invoke, waitReady } from './platform/bridge'
 import { languages, locale, setLocale, t } from './platform/i18n'
@@ -49,8 +49,6 @@ const activeComponent = computed(() => (activeId.value ? componentFor(activeId.v
 const ICONS: Record<string, string> = {
   capture:
     '<rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 9h6M7 12h8M7 15h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="17.2" cy="8.2" r="1.5" fill="currentColor"/>',
-  publish:
-    '<path d="M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
   exam:
     '<rect x="4.5" y="4.5" width="15" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 8.8h7M8.5 12h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8.4 16.4l1.8 1.8 3.6-3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
   regular:
@@ -95,7 +93,8 @@ const ocrChip = computed(() => {
 
 async function refreshEnv() {
   try {
-    env.value = await invoke<EnvStatus>('env_check')
+    // 按当前工具取它自己的设备/OCR 设置（每个工具有一套独立配置）
+    env.value = await invoke<EnvStatus>('env_check', activeId.value || 'export')
   } catch {
     // 环境自检失败不阻塞界面；状态灯会保持灰色
   }
@@ -179,6 +178,11 @@ onMounted(async () => {
     bootError.value = error instanceof Error ? error.message : String(error)
   }
   window.addEventListener('keydown', onKeydown)
+})
+
+// 切换工具后按该工具自己的设备/OCR 设置刷新状态灯（平时成绩登记与采集导出各有一套设置）
+watch(activeId, () => {
+  if (state.value) void refreshEnv()
 })
 
 onUnmounted(() => {

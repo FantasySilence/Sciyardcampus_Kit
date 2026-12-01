@@ -1,12 +1,5 @@
 # 数苑校园工具包（Sciyardcampus Kit）
 
-> 版本 **1.0.0** · Windows 桌面应用 · MIT License
-
-把「数苑校园」试卷预览里的题目从安卓模拟器**采集下来**，逐题检查、可编辑文字，
-再按每题选择「文字 / 图片」导出成 Word 题库。
-
-![预览检查](docs/screenshot-review.png)
-
 ## 1. 简介
 
 数苑校园的试卷只在 App / 网页里能看，想整理成可编辑的题库要一题题截图、抄写。
@@ -27,7 +20,7 @@ MuMu 模拟器（数苑校园 App，试卷预览页）
 - **可中断、可续做**：采集 / OCR / 导出都是后台任务，有进度、日志、取消；
   检查会话落盘，关掉应用再打开还在；
 - **所见即所得**：预览里的勾选与「文字 / 图片」选择就是导出内容，导出前还能预览版式；
-- **插件式工具**：采集导出、作业发布、测试成绩登记、平时成绩登记共用一套外壳与注册表。
+- **插件式工具**：采集导出、测试成绩登记、平时成绩登记共用一套外壳与注册表。
 
 本工具是 [Sciyardcampus_file_export](https://github.com/FantasySilence/Sciyardcampus_file_export)
 的桌面版：切题 / OCR / Word 算法沿用上游，界面换成 pywebview + Vue 3。
@@ -38,9 +31,8 @@ MuMu 模拟器（数苑校园 App，试卷预览页）
 | 工具 | 状态 | 说明 |
 |---|---|---|
 | 采集导出 `export` | ✅ 可用 | 采集 → 自动 OCR → 预览检查 → 导出 Word → 历史 |
-| 作业发布 `publish` | 🚧 占位 | 页面 + 后端插件骨架，`check` 返回 `NOT_IMPLEMENTED`，不写任何数据 |
-| 测试成绩登记 `exam_scores` | 🚧 占位 | 同上 |
-| 平时成绩登记 `regular_scores` | 🚧 占位 | 同上 |
+| 平时成绩登记 `regular_scores` | ✅ 可用 | 上传班级名单 → 抓取成绩管理界面 → 同步完成状态 → 导出 Excel |
+| 测试成绩登记 `exam_scores` | 🚧 占位 | 页面 + 后端插件骨架，`check` 返回 `NOT_IMPLEMENTED`，不写任何数据 |
 
 左栏工具图标下方的「敬请期待」是后续工具的入口占位，点击只提示，不做任何操作。
 
@@ -177,26 +169,85 @@ adb 不用单独装：应用按「设置里的路径 → `PATH` → MuMu 常见�
 - 只有图片 / 文字的旧产物：打开时现场合成只读会话，同样可以预览和导出；
 - 下半部分是目录清单（分题型、整卷各多少张图 / 多少份文字）。
 
-### 6.2 作业发布 `publish`（占位）
+### 6.2 平时成绩登记 `regular_scores`
 
-![作业发布占位页](docs/screenshot-publish.png)
+只登记“完成 / 未完成”，**不统计、也不保留分数**：名单里的人数是唯一准绳，
+成绩管理界面只用来回答“这个人这次作业完成了吗”。
+下面三张截图使用**示例数据**（班级、学号、姓名均为虚构），不是任何真实学生名单。
 
-本期只有页面与后端插件骨架：不写数据、不弹假成功，按钮全部禁用。
-后续计划：选试卷 → 选班级 → 设置截止时间 → 发布并查看状态。
+#### 第 ① 步：班级名单
+
+![平时成绩登记](docs/screenshot-regular-scores.png)
+
+1. 点「**上传名单**」选文件（可多选），支持 `.xlsx` / `.xlsm` / `.csv` / `.txt`；
+2. 识别规则：
+   - 表头里有「学号」「姓名」就按列名映射，顺序随便；
+   - 没有表头时按“第一列学号、第二列姓名”兜底；
+   - 表里有「班级」列且取值不止一种 → 自动拆成多个班级；
+   - 一个工作簿有多个工作表 → 每个工作表一个班级；
+3. 想强制统一班级名，就在「统一班级名」里填；勾「同名班级整体替换」则重新上传时覆盖而不是合并；
+4. 列表里能看到每个班的人数、已完成、完成率，可单独删除或清空。
+
+学号一律按文本处理：Excel 里存成数字的 `2021010101` 不会变成 `2021010101.0`。
+
+#### 第 ② 步：抓取成绩管理界面
+
+![抓取成绩表](docs/screenshot-regular-fetch.png)
+
+> **重要**：请停在「**作业**」标签页（能看见 `(01)(02)(03)…` 分数列的那一页）再抓取。
+> 「总评」汇总页的分数是加权后的结果，抓它会把大家都判错。
+
+1. 建议先在「选择班级」里勾选要登记的班级（可多选），进入成绩表后再点「连接模拟器」；
+2. 「**抓取屏数**」保持 `0` = 一直往下抓到列表到底（推荐；一门课常上百人）；
+   想限定范围就填正数；
+3. 点「**开始抓取**」：每抓一屏自动往下滚约三分之一屏，相邻两屏有重叠，不会漏掉
+   正好卡在屏幕边上的学生；到底或画面多次不变会自动停；
+4. 抓取结果进右侧「**临时表格**」：**一行一个学生、一列一次作业**
+   （列名取自表头 `(01)(02)…`，显示为「第一次作业 / 第二次作业 …」）；
+   - 格子勾着 = 这次作业完成，空着 = 未完成（**0 分也算未完成**）；
+   - **只认学号**：成绩表里的姓名不参与识别，表格里的姓名是按学号从名单带出来的；
+   - 每个格子都能直接点改，改完点「保存修改」；
+   - **待确认的行**会整行标黄、左边一条琥珀色竖线、前面一个 ⚠；
+     顶部有「待确认 N 行」提示和「只看待确认」筛选，处理完再同步；
+5. 点「**同步到名单**」把格子写回班级名单：
+   - **只按学号匹配**（不再按姓名猜）；同一个学号在多个班里出现时不猜，列进「需要人工确认」；
+   - 名单里没有的行列进「名单里没有的 N 行」；
+   - 只写“完成 / 未完成”，**分数不会写进任何地方**；
+   - 「只写完成，不写未完成」（默认关）打开后，只有打勾的格子会被写入，
+     其余保持名单原样——适合多次分批抓取时避免误清空。
+
+#### 第 ③ 步：预览与导出
+
+![每人每次作业矩阵](docs/screenshot-regular-preview.png)
+
+1. 勾选要导出的班级（默认全选），右侧就是**每人每次作业**的矩阵：
+   行=学生，列=第一次作业/第二次作业…，格子勾着=完成，点一下即可手工修改；
+   预览会**按学号去重**（同一个学号只显示一次）；
+2. 左侧列出「每次作业完成人数」，方便一眼看出哪次交得少；
+3. 填文件名（默认 `平时成绩登记_YYYYMMDD.xlsx`，保存在 `resources/score_output/`）；
+4. 同名文件存在时需先勾选「允许覆盖同名 Excel」；
+5. 点「**导出 Excel**」，完成后可直接打开文件或所在目录。
+
+导出的工作簿结构：
+
+- **每个班级一张表**：序号 / 学号 / 姓名 / 第一次作业 / … / **总评（留白，供老师自己填）**，
+  一行一个学生，完成写 `✓`、未完成留空；表头冻结并带筛选；
+- 不再输出按班聚合的「汇总」表——要的就是每位同学自己的完成情况。
+
+#### 多次作业怎么登记
+
+抓取是“表里有什么列就登记什么列”。如果界面里已经有 (01)~(05)，一次抓取就全有了；
+如果只有一部分，可以**分几次抓、分次同步**——每次只写自己抓到的那一列，
+已有列不受影响（列表的顺序按「第N次作业」自动排列）。
 
 ### 6.3 测试成绩登记 `exam_scores`（占位）
 
 ![测试成绩登记占位页](docs/screenshot-exam-scores.png)
 
+本期只有页面与后端插件骨架：不写数据、不弹假成功，按钮全部禁用。
 计划能力：导入测试成绩、按班级登记分数、缺考与缓考标记、导出成绩单。
 
-### 6.4 平时成绩登记 `regular_scores`（占位）
-
-![平时成绩登记占位页](docs/screenshot-regular-scores.png)
-
-计划能力：设置平时分权重、按班级录入平时分、出勤与作业折算、导出平时成绩表。
-
-### 6.5 设置
+### 6.4 设置
 
 ![设置 - 工具参数](docs/screenshot-settings.png)
 
@@ -222,9 +273,11 @@ adb 不用单独装：应用按「设置里的路径 → `PATH` → MuMu 常见�
 │  ├─ row_pngs/<题型>/*.png      采集到的题目原图
 │  ├─ row_txt/<题型>/*.txt       OCR / 手改后的文字
 │  ├─ row_paper/<卷名>/pngs|txts 整卷产物
-│  └─ word_output/*.docx         导出的 Word
+│  ├─ word_output/*.docx         导出的 Word
+│  ├─ score_output/*.xlsx        导出的平时成绩
+│  └─ score_shots/<批次>/        抓取成绩表时留下的截图
 └─ .scikit/
-   ├─ settings/                  工具设置与偏好
+   ├─ settings/                  工具设置、偏好、班级名单（regular_scores_*.json）
    ├─ backups/                   设置自动备份（保留 5 份）
    ├─ sessions/                  检查会话（预览与导出的唯一数据源）
    ├─ probe/ thumbs/ tmp/        预检图、缩略图缓存、OCR 临时文件
@@ -250,11 +303,11 @@ adb 不用单独装：应用按「设置里的路径 → `PATH` → MuMu 常见�
 |---|---|
 | 桌面外壳 | [pywebview](https://pywebview.flowrl.com/) 6 + WebView2（pythonnet） |
 | 前端 | Vue 3 + TypeScript + Vite，纯 CSS 设计 token，无 UI 框架 |
-| 后端 | Python 3.12，标准库 + Pillow / numpy / python-docx |
+| 后端 | Python 3.12，标准库 + Pillow / numpy / python-docx / openpyxl |
 | 识别 | Tesseract 5（外部进程，`chi_sim`） |
 | 截图 / 操作 | adb（默认）或 PyAutoGUI + PyGetWindow（显式开启的兜底） |
 | 打包 | PyInstaller onedir |
-| 质量 | pytest（61 项）、ruff、vue-tsc |
+| 质量 | pytest（96 项）、ruff、vue-tsc |
 
 ### 8.2 架构
 
@@ -285,29 +338,16 @@ Sciyardcampus_Kit/
 │  ├─ paths.py                  资源 / 前端 / AppData 路径
 │  ├─ platform/                 与业务无关：locator/store/schema/registry/params/storage
 │  ├─ device/                   adb、鼠标兜底、模拟器窗口 / DPI
-│  ├─ pipeline/                 切题、OCR、版面、文字整理、Word、产物扫描
-│  └─ tools/export|publish|exam_scores|regular_scores/
+│  ├─ pipeline/                 切题、OCR、版面、文字整理、Word、名单解析、成绩表、Excel
+│  └─ tools/export|exam_scores|regular_scores/
 ├─ web/src/                     App.vue、platform/、ui/、tools/<id>/
-├─ tests/                       61 项 pytest
+├─ tests/                       96 项 pytest
 ├─ packaging/                   PyInstaller spec + build.ps1
 ├─ resources/                   version.json、app.ico
 └─ docs/                        README 截图
 ```
 
-### 8.3 关键约定
-
-1. **常量只在 `src/scikit/const.py`**：其它模块 `from scikit import const`，
-   业务代码里不出现魔法数字 / 字符串；
-2. **工具之间零 import**：`tools/export`、`tools/publish`、`tools/exam_scores`、
-   `tools/regular_scores` 互不引用，由 `tools/__init__.py` 统一注册；
-3. **pipeline 不 import webview、不 print、不读设置**：I/O 全部走参数注入；
-4. **所有外部子进程隐藏窗口**：adb / Tesseract 使用 `CREATE_NO_WINDOW` + 超时；
-5. **导出以 session 为准**：只认 `included` + `exportMode`，保证预览所见即导出内容；
-6. **预览与导出同源**：`docx.plan_questions()` 是 Word 内容的唯一规则源，
-   导出前预览与真正写 docx 都读它，避免两套规则漂移；
-7. **所有公开 API 返回信封**：`{ok:true,data}` / `{ok:false,error:{code,message,detail}}`。
-
-### 8.4 新增一个工具
+### 8.3 新增一个工具
 
 1. `src/scikit/tools/<id>/` 下加 `__init__.py`（或 `manifest.py` + `actions.py`）：
    定义 `ToolManifest`（id / name_key / icon / order / schema / actions）与 `HANDLERS`；
@@ -317,10 +357,10 @@ Sciyardcampus_Kit/
 4. 需要图标时在 `web/src/App.vue` 的 `ICONS` 里补一条 SVG path；
 5. 补测试（`tests/test_<id>.py`）并确认 `test_boundaries.py` 仍通过。
 
-### 8.5 测试与检查
+### 8.4 测试与检查
 
 ```powershell
-# 后端全量（61 项，含 Tesseract 集成）
+# 后端全量（96 项，含 Tesseract 集成）
 .venv\Scripts\python.exe -m pytest tests -q
 
 # 跳过需要 Tesseract 的用例
@@ -342,10 +382,13 @@ npm run build
 | `test_docx.py` / `test_export.py` | Word 生成、呈现方式、导出、导出前预览 |
 | `test_session.py` / `test_jobs.py` | 会话与批量呈现方式、任务进度 / 取消 / 互斥 |
 | `test_api.py` / `test_paths.py` | 信封、设置、工具清单、数据目录 |
-| `test_publish.py` | 三个占位工具 |
+| `test_roster.py` | 名单解析：xlsx / csv / txt、表头识别、多班级拆分、去重 |
+| `test_scores.py` | 成绩表按列解析（坐标归列）、0 分判定、学号 / 姓名匹配 |
+| `test_regular_scores.py` | 平时成绩登记端到端：导入 → 抓取 → 同步 → 预览 → 导出 |
+| `test_placeholder.py` | 剩余占位工具（测试成绩登记） |
 | `test_boundaries.py` | 工具互不 import、pipeline 无 webview / print |
 
-### 8.6 打包
+### 8.5 打包
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
@@ -355,15 +398,6 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 - onedir；`web/dist` 与 `resources` 一起打包；
 - PyInstaller 中间产物写 `.temp/build`，不污染仓库；
 - 打包前脚本会先跑 `npm run build`，确保 exe 里是最新前端。
-
-### 8.7 协作约定
-
-- **所有 git 操作先报负责人审核**：把 `git status` / `git diff --stat` 整理成报告，
-  同意后再 `add` / `commit` / `push`；不以「改动很小」为由跳过；
-- 提交信息用 Conventional Commits：`feat(backend): ...`、`feat(web): ...`、
-  `fix: ...`、`test: ...`、`build: ...`、`docs: ...`、`chore: ...`；
-- 中间产物（spike、截图、日志、临时数据）统一放 `.temp/`，保留目录本身；
-- 不提交 `.venv/`、`node_modules/`、`web/dist/`、`dist/`、本地数据与题库产物。
 
 ## 9. 归属与许可
 
@@ -386,23 +420,12 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 - 公式 / 表格 / 图形默认在 Word 里贴原图，不是可编辑公式；改成文字时 OCR 精度有限；
 - 比一屏还高的题会跳过并提示，需要手动补截；
 - 导出前的版式预览是近似排版（1 厘米 = 36 像素），实际分页以 Word 打开为准；
-- 作业发布、测试成绩登记、平时成绩登记尚未实现，只有占位骨架；
+- 平时成绩登记靠 OCR 读成绩管理界面：界面版式差别大或字号小的时候需要手工修正临时表格；
+  它只登记完成与否，不解析、不统计分数；
+- 测试成绩登记尚未实现，只有占位骨架；
 - 单实例锁与关闭时任务确认尚未实现：退出应用会中断后台任务（已写出的产物保留）。
 
-## 11. 更新日志
-
-### 1.0.0（2026-11-25）
-
-- 采集导出可用：整卷 / 单题型采集、自动 OCR、预览检查、导出 Word、历史；
-- 预览检查：文字编辑、剔除、单题重识别、网格 / 条目排布、按题号定位；
-- 每题选择 Word 呈现方式（自动 / 文字 / 图片），支持一键全部文字 / 全部图片；
-- 导出前 Word 分页版式预览，与真正导出共用同一份规则；
-- 任务系统：进度、实时日志、协作式取消、单任务互斥；
-- 环境自检、一键 adb connect、数据目录自定义、设置自动备份；
-- 作业发布、测试成绩登记、平时成绩登记占位页与后端骨架；
-- Windows onedir 打包。
-
-## 12. 常见问题
+## 11. 常见问题
 
 | 现象 | 处理 |
 |---|---|
@@ -412,6 +435,9 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 | 截图报 `ADB_CAPTURE_FAILED` | 模拟器没启动 / 掉线；重新 connect；确认分辨率 1600×900 |
 | 题卡识别不到 | 确认停在试卷预览页，标题行有红色「（x分）」 |
 | 采集很慢 | 属正常：滚动 + 每题标题 OCR；可减少题量 |
-| 导出提示同名文件 | 勾选「允许覆盖同名 Word」，或改文件名 |
+| 名单解析不到学生 | 表里要有「学号」「姓名」两列，或第一列学号、第二列姓名；学号至少 4 位 |
+| 抓取成绩表解析不出人 | 确认停在成绩管理页、画面能看到学号；设置里调「学号最少位数」 |
+| 同步后有人没变 | 看「名单里没有的 N 行」和「需要人工确认」；同名多人的行不会自动登记 |
+| 导出提示同名文件 | 勾选「允许覆盖同名 Word / Excel」，或改文件名 |
 | 打包后没图标 / 没前端 | 检查 `web/dist` 存在、spec 的 datas 与 hiddenimports |
 | 找不到数据 | 设置 → 数据与存储；源码默认仓库根，exe 默认 exe 同级 |

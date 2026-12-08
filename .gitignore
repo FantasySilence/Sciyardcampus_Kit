@@ -238,3 +238,6 @@ resources/word_output/
 # 平时成绩登记：导出的 Excel 与抓取成绩时的截图
 resources/score_output/
 resources/score_shots/
+# 测试成绩登记：上传的试卷扫描件与导出的 Excel
+resources/scan_pages/
+resources/scan_output/

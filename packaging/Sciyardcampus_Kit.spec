@@ -22,10 +22,18 @@ from PyInstaller.utils.hooks import collect_data_files
 
 ROOT = Path(SPECPATH).parent  # noqa: F821 - SPECPATH 由 PyInstaller 注入
 
-# 前端构建产物、图标/版本号等只读资源
+# 只读资源：
+#   - web/dist：前端构建产物；
+#   - resources/version.json + resources/images：版本号与图标（运行期 resource_dir() 读）；
+#   - src/scikit/assets：手写 CNN 权重（paths.assets_dir()）。
+# 注意：不要把整个 resources/ 打进来。源码运行时它就是“数据根”，
+# 里面全是本机采集/OCR/Word 产物（动辄上百 MB、上千文件），
+# 用户数据目录在 exe 同级，首次运行由 ArtifactPaths.ensure() 自动创建。
 datas = [
     (str(ROOT / "web" / "dist"), "web/dist"),
-    (str(ROOT / "resources"), "resources"),
+    (str(ROOT / "resources" / "version.json"), "resources"),
+    (str(ROOT / "resources" / "images"), "resources/images"),
+    (str(ROOT / "src" / "scikit" / "assets"), "scikit/assets"),
 ]
 # pywebview 自带 JS 注入文件，必须一起打包
 datas += collect_data_files("webview")

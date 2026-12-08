@@ -346,6 +346,179 @@ export interface ScorePreview {
   filename: string
 }
 
+// ------ 测试成绩登记（扫描得分表） ------ //
+export type ScanStatus = 'pending' | 'recognized' | 'confirmed' | 'failed'
+
+// 得分表 5 个分值格的键，顺序与试卷一致
+export type ScanScoreKey = 'choice' | 'drawing' | 'analysis' | 'calc' | 'total'
+
+export interface ScanScore {
+  raw: string
+  value: number
+  // 格子里没写字：不是 0 分，是没写
+  blank: boolean
+  conf: number
+  issues: string[]
+}
+
+export interface ScanAnswerItem {
+  no: number
+  letter: string
+  conf: number
+  issues: string[]
+}
+
+export interface ScanAnswers {
+  // 20 位答案串，空白位用 "-" 占位
+  string: string
+  items: ScanAnswerItem[]
+  unsure: number[]
+}
+
+// 选择题标准答案（批次级）
+export interface ScanKey {
+  // 规整后的答案串（只含 A~D，长度 ≤ 20）
+  answers: string
+  // 实际给了几题、是否满 20
+  given: number
+  complete: boolean
+  // 出现但不是 A~D 的字母（例如 5 选项试卷的 E）
+  stray: string[]
+  points: number
+}
+
+// 选择题自动评分结果（页面级）
+export interface ScanGrade {
+  points: number
+  keyLength: number
+  maxScore: number
+  score: number
+  correct: number[]
+  wrong: number[]
+  blank: number[]
+  unsure: number[]
+  judged: number
+  // 与扫描件上手写的“单选”分不一致
+  conflict: boolean
+  handwritten: number | null
+}
+
+// 归一化矩形（0~1，相对图片宽高）：前端按 <img> 尺寸画定位框
+export interface ScanRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface ScanLocate {
+  bars?: ScanRect[]
+  score?: ScanRect | null
+  answers?: ScanRect | null
+  scoreCells?: ScanRect[]
+  answerCells?: ScanRect[]
+}
+
+export interface ScanPage {
+  id: string
+  seq: number
+  file: string
+  // 数据根下的相对路径，配合 mediaUrl() 显示
+  image: string
+  sid: string
+  name: string
+  status: ScanStatus
+  ok: boolean
+  scores: Partial<Record<ScanScoreKey, ScanScore>>
+  answers: ScanAnswers | null
+  grade: ScanGrade | null
+  check: { sumOk: boolean; sum: number; issues: string[] }
+  issues: string[]
+  warnings: string[]
+  locate: ScanLocate
+  angle: number
+  size: { width?: number; height?: number }
+  minConf: number
+  elapsedMs: number
+  note: string
+  updatedAt: string
+}
+
+export interface ScanBatch {
+  id: string
+  title: string
+  createdAt: string
+  updatedAt: string
+  // 选择题标准答案（没有就是空键）
+  key: ScanKey
+  pages: ScanPage[]
+}
+
+export interface ScanTotals {
+  pages: number
+  confirmed: number
+  recognized: number
+  pending: number
+  failed: number
+  issues: number
+  sumOk: number
+  scored: number
+  average: number
+  high: number
+  low: number
+}
+
+export interface ScanState {
+  batch: ScanBatch
+  totals: ScanTotals
+  settings: Record<string, any>
+  imported?: number
+  errors?: string[]
+  cancelled?: boolean
+  // set_answer_key 的回执：判了几份、答案是否完整
+  keyInfo?: {
+    given: number
+    complete: boolean
+    stray: string[]
+    points: number
+    regraded: number
+  }
+}
+
+export interface ScanSummary {
+  pages: number
+  confirmed: number
+  recognized: number
+  pending: number
+  failed: number
+  sumOk: number
+  issues: number
+  average: number
+  high: number
+  low: number
+  passRate: number
+  bands: Record<string, number>
+  averages: Record<string, number | null>
+  // 选择题统计（有标准答案时才有意义）
+  choiceGraded: number
+  choiceWrong: number
+  choiceUnsure: number
+  choiceConflict: number
+  choiceAverage: number | null
+  choiceMax: number
+}
+
+export interface ScanPreview {
+  batch: ScanBatch
+  totals: ScanTotals
+  export: ScanSummary
+  exportable: number
+  skipped: number
+  hasAnswers: boolean
+  key: ScanKey
+  filename: string
+}
+
 // ------ 任务 ------ //
 export interface JobLog {
   seq: number

@@ -96,6 +96,22 @@ const choiceConflict = computed(() => {
   return draftScores.value.choice !== '' && handwritten !== localGrade.value.score
 })
 
+/** 错误选择题：答错 + 格子空着（都算丢分）；认不准（E~Z）单独列出，不算错。 */
+const wrongChoiceNumbers = computed(() => {
+  const graded = localGrade.value
+  if (!graded) return []
+  return [...graded.wrong, ...graded.blank].sort((a, b) => a - b)
+})
+
+/** 显示用的错误题号，例如 “2，3，4，6，8，9”；没有错误时是空串。 */
+const wrongChoiceText = computed(() => wrongChoiceNumbers.value.join('，'))
+
+/** 认不准的题号（识别成 E~Z），需要老师按原图确认。 */
+const unsureChoiceText = computed(() => {
+  const graded = localGrade.value
+  return graded && graded.unsure.length ? graded.unsure.join('，') : ''
+})
+
 /** 待确认提示：只列当前页还没被老师改过的识别问题。 */
 const issueList = computed(() => page.value?.issues ?? [])
 
@@ -399,6 +415,21 @@ function issueText(code: string): string {
               @blur="activeKey = ''"
             />
             <span class="answer-mark" v-if="hasKey">{{ keyLetter(position - 1) }}</span>
+          </div>
+        </div>
+
+        <!-- 错误选择题：一眼看到这份卷丢分的题号（格式：错误选择题：2，3，4） -->
+        <div class="wrong-box" v-if="localGrade && hasAnswers">
+          <div class="wrong-line">
+            <span class="wrong-text mono" :class="{ empty: !wrongChoiceNumbers.length }">
+              <span class="wrong-label">{{ t('examScores.review.wrongPrefix') }}</span>{{ wrongChoiceNumbers.length ? wrongChoiceText : t('examScores.review.wrongNone') }}
+            </span>
+            <span class="wrong-count" v-if="wrongChoiceNumbers.length">
+              {{ t('examScores.review.wrongCount', { n: wrongChoiceNumbers.length }) }}
+            </span>
+          </div>
+          <div class="hint" v-if="unsureChoiceText">
+            {{ t('examScores.review.unsureTitle') }}{{ unsureChoiceText }}
           </div>
         </div>
 
@@ -708,6 +739,57 @@ function issueText(code: string): string {
   padding: 0;
   text-align: center;
   text-transform: uppercase;
+}
+
+/* 错误选择题框：答错与空格一眼可见 */
+.wrong-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.wrong-box:has(.wrong-text.empty) {
+  border-left-color: var(--ok);
+}
+
+.wrong-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.wrong-label {
+  color: var(--muted);
+  font-size: 12px;
+  margin-right: 2px;
+}
+
+.wrong-count {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 95, 109, 0.12);
+  color: var(--danger);
+  font-size: 11px;
+}
+
+.wrong-text {
+  color: var(--danger);
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  word-break: break-all;
+  line-height: 1.5;
+}
+
+.wrong-text.empty {
+  color: var(--ok);
+  font-size: 13px;
 }
 
 .issues {

@@ -109,6 +109,11 @@
   "examScores.review.answerUnsure": "认不准",
   "examScores.review.noKey": "还没设置标准答案：单选题按手写分计",
   "examScores.review.goKey": "去填标准答案",
+  "examScores.review.wrongTitle": "错误选择题",
+  "examScores.review.wrongPrefix": "错误选择题：",
+  "examScores.review.wrongCount": "错 {n} 题",
+  "examScores.review.wrongNone": "没有错误选择题（全部答对）",
+  "examScores.review.unsureTitle": "认不准、待确认：",
 
   "examScores.field.choice": "单选",
   "examScores.field.drawing": "画图",

@@ -109,6 +109,11 @@
   "examScores.review.answerUnsure": "Unclear",
   "examScores.review.noKey": "No answer key yet: choice scores come from handwriting",
   "examScores.review.goKey": "Set answer key",
+  "examScores.review.wrongTitle": "Wrong choice answers",
+  "examScores.review.wrongPrefix": "Wrong choice answers: ",
+  "examScores.review.wrongCount": "{n} wrong",
+  "examScores.review.wrongNone": "No wrong choice answers (all correct)",
+  "examScores.review.unsureTitle": "Unclear, please confirm: ",
 
   "examScores.field.choice": "Choice",
   "examScores.field.drawing": "Drawing",

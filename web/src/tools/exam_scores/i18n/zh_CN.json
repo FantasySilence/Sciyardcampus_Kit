@@ -94,6 +94,7 @@
   "examScores.review.elapsed": "耗时 {ms} ms",
   "examScores.review.saved": "已保存",
   "examScores.review.confirmed": "已确认，进入下一张",
+  "examScores.review.confirmedLast": "已确认，全部复核完成，进入统计导出",
   "examScores.review.issueTitle": "需要人工确认",
   "examScores.review.noIssue": "没有发现问题",
   "examScores.review.pendingTip": "识别后请逐格核对，确认的卷才会参与统计。",

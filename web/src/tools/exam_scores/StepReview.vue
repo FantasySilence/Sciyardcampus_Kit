@@ -245,6 +245,8 @@ async function submit(status?: 'confirmed') {
     for (const key of KEYS) scores[key] = String(draftScores.value[key] ?? '').trim()
     // 空白答案位必须写 '-'，不能直接 join('')：否则中间空一格会让后面的答案整体前移
     const answers = draftAnswers.value.map((letter) => letter || '-').join('')
+    // 确认后要不要跳转，按点击前的列表位置判断（emit 之后父组件会刷新 state）
+    const isLast = index.value >= pages.value.length - 1
     const data = await callTool<ScanState>('exam_scores', 'page_update', {
       id: target.id,
       sid: draftSid.value.trim(),
@@ -256,8 +258,17 @@ async function submit(status?: 'confirmed') {
       status: status ?? 'recognized',
     })
     emit('updated', data)
-    notify('success', status === 'confirmed' ? t('examScores.review.confirmed') : t('examScores.review.saved'))
-    if (status === 'confirmed') move(1)
+    if (status === 'confirmed') {
+      notify('success', isLast ? t('examScores.review.confirmedLast') : t('examScores.review.confirmed'))
+      if (isLast) {
+        // 最后一张确认完直接去统计导出
+        emit('next')
+      } else {
+        move(1)
+      }
+    } else {
+      notify('success', t('examScores.review.saved'))
+    }
   } catch (error) {
     notifyError(error)
   } finally {

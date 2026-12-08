@@ -94,6 +94,7 @@
   "examScores.review.elapsed": "{ms} ms",
   "examScores.review.saved": "Saved",
   "examScores.review.confirmed": "Confirmed, moving on",
+  "examScores.review.confirmedLast": "Confirmed — review done, opening summary",
   "examScores.review.issueTitle": "Needs a human look",
   "examScores.review.noIssue": "No issues found",
   "examScores.review.pendingTip": "Check every cell; only confirmed papers are counted.",

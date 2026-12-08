@@ -17,7 +17,7 @@ from __future__ import annotations
 # ================================================================== #
 # @Description: 应用标识与窗口                                        #
 # ================================================================== #
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 APP_NAME = "Sciyardcampus Kit"
 APP_NAME_CN = "数苑校园工具包"
 APP_DIR_NAME = "Sciyardcampus_Kit"
@@ -44,6 +44,9 @@ WORD_OUTPUT_DIR_NAME = "word_output"
 # 平时成绩登记：导出的 Excel 与抓取时留下的截图
 SCORE_OUTPUT_DIR_NAME = "score_output"
 SCORE_SHOTS_DIR_NAME = "score_shots"
+# 测试成绩登记：上传的扫描件原图与导出的 Excel
+SCAN_PAGES_DIR_NAME = "scan_pages"
+SCAN_OUTPUT_DIR_NAME = "scan_output"
 
 PAPER_PNGS_SUBDIR = "pngs"
 PAPER_TXTS_SUBDIR = "txts"
@@ -75,6 +78,8 @@ VERSION_FILENAME = "version.json"
 WEB_DIR_NAME = "web"
 WEB_DIST_DIR_NAME = "dist"
 WEB_INDEX_FILENAME = "index.html"
+# 随代码发布的只读模型文件：源码是 src/scikit/assets，打包后是 _internal/scikit/assets
+ASSETS_DIR_NAME = "assets"
 
 # 开发服务器
 DEV_URL_ENV_VAR = "SCIYARDKIT_DEV_URL"
@@ -342,6 +347,97 @@ WORD_DEFAULT_PAPER_NAME = "试卷"
 WORD_DEFAULT_TYPE_NAME = "题目"
 TXT_PARAGRAPH_SEPARATOR = "\n\n"
 
+# ================================================================== #
+# @Description: 测试成绩登记（扫描试卷识别）                          #
+# ================================================================== #
+# 与《扫描识别方案-得分统计表.md》一一对应：几何规格来自试卷端，
+# 算法阈值是本项目实测出来的（改之前先看方案第 3、5 节）。
+SCAN_IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"})
+SCAN_MAX_PAGES = 500
+# 单张扫描件上限：A4 600 dpi 灰阶 PNG 也远小于 40 MB
+SCAN_MAX_FILE_BYTES = 40 * 1024 * 1024
+SCAN_MAX_SCORE_DIGITS = 2
+# 答题卡：2 行答案 × 每行 10 格（第 1–10、11–20 题）
+SCAN_ANSWER_PER_ROW = 10
+SCAN_ANSWER_ROWS = 2
+SCAN_ANSWER_COUNT = SCAN_ANSWER_PER_ROW * SCAN_ANSWER_ROWS
+SCAN_ANSWER_LETTERS = "ABCD"
+# 置信度低于它整卷标 low_conf（每格单独标注，不阻塞保存）
+SCAN_CONF_DEFAULT = 0.90
+
+SCAN_STATUS_PENDING = "pending"
+SCAN_STATUS_RECOGNIZED = "recognized"
+SCAN_STATUS_CONFIRMED = "confirmed"
+SCAN_STATUS_FAILED = "failed"
+SCAN_STATUS_VALUES = (
+    SCAN_STATUS_PENDING,
+    SCAN_STATUS_RECOGNIZED,
+    SCAN_STATUS_CONFIRMED,
+    SCAN_STATUS_FAILED,
+)
+
+# 得分表 5 个分值格（第 1 列“题型”不参与识别）与允许范围（方案 5.7）
+SCAN_SCORE_FIELDS = (
+    {"key": "choice", "max": 40},
+    {"key": "drawing", "max": 18},
+    {"key": "analysis", "max": 10},
+    {"key": "calc", "max": 32},
+    {"key": "total", "max": 100},
+)
+SCAN_SCORE_KEYS = tuple(item["key"] for item in SCAN_SCORE_FIELDS)
+SCAN_SCORE_RANGES = {item["key"]: (0, item["max"]) for item in SCAN_SCORE_FIELDS}
+SCAN_CHECK_KEYS = ("choice", "drawing", "analysis", "calc")
+
+# 试卷端几何（单位 mm；方案 3.2 / 3.4）。比例是相对“内容区宽 15.6 cm”。
+SCAN_GEOMETRY = {
+    "left_bar_mm": 5.5,
+    "right_bar_mm": 4.5,
+    "bar_gap_mm": 0.8,
+    "score_bar_height_mm": 16.7,
+    "answer_bar_height_mm": 31.4,
+    # 得分表：6 列的累计宽度比例
+    "score_columns": (0.0, 0.1410, 0.3718, 0.5449, 0.7179, 0.8910, 1.0),
+    # 表头行 0→0.4311，得分行 0.4311→1.0
+    "score_rows": (0.0, 0.4311, 1.0),
+    # 答题卡：题号列 1.10 cm / 15.6 cm，每格 1.45 cm / 15.6 cm
+    "answer_number_ratio": 0.0705,
+    "answer_cell_ratio": 0.092949,
+    # 4 行累计高度：0.62 / 0.95 / 0.62 / 0.95 cm
+    "answer_rows": (0.0, 0.1975, 0.5, 0.6975, 1.0),
+}
+
+# 定位与切格阈值
+SCAN_WORK_MAX_SIDE = 1600          # 定位用的工作图长边上限（px）
+SCAN_CORE_MIN_RATIO = 0.95         # “全黑窗口”里允许 5% 噪点
+SCAN_BAR_MIN_FILL = 0.85           # 定位条的实心度下限（方案 5.1）
+SCAN_SKEW_MAX_DEGREE = 10.0        # 允许的最大倾斜（方案 4.2）
+SCAN_SKEW_MIN_DEGREE = 0.12        # 小于这个角度不转，避免无谓重采样
+SCAN_SCALE_TOLERANCE = 0.15        # 条高/条宽偏差超过 15% → 打印缩放异常告警
+SCAN_INSET_DEFAULT = 0.08          # 得分格向内收缩（方案 5.3）
+SCAN_ANSWER_INSET_DEFAULT = 0.10   # 答案格向内收缩（方案 5.9）
+SCAN_INK_MIN_RATIO = 0.004         # 单元格里墨迹少于此比例视为空白
+SCAN_GLYPH_MIN_HEIGHT = 0.34       # 字符高度下限（相对格高）
+SCAN_GLYPH_GAP_RATIO = 0.012       # 竖直投影的零间隙宽度（相对格宽）
+SCAN_GLYPH_MIN_AREA = 12           # 去噪：面积小于它的连通域删掉
+SCAN_GLYPH_CANVAS = 28             # CNN 输入边长
+SCAN_GLYPH_BOX = 20                # 等比缩放后的外接框（MNIST/EMNIST 约定）
+SCAN_LOW_CONF_ISSUE = "low_conf"
+# 老师给单卷写的备注上限
+SCAN_NOTE_MAX_LENGTH = 200
+
+# 选择题标准答案（老师把题目的答案粘进来，程序自动算这部分的得分）
+# - 每题分值可设，默认 2 分：20 题 × 2 = 40，正好等于得分表单选列的上限；
+# - 答案串里的非字母（空格/逗号/换行/“1.”之类）全部忽略，只认 A~D；
+# - 少于 20 题也能用：没给的题不判、不计分，界面上提示“答案不完整”。
+SCAN_KEY_POINTS_DEFAULT = 2
+SCAN_KEY_MAX_POINTS = 40
+SCAN_KEY_LETTERS = SCAN_ANSWER_LETTERS
+# 学生答案与标准答案不一致、或格子空着没写时的问题码
+SCAN_ANSWER_WRONG = "answer_wrong"
+SCAN_ANSWER_BLANK = "answer_blank"
+# 自动评分与手写“单选”分不一致（答案分为准，冲突只做提示）
+SCAN_CONFLICT_ISSUE = "score_conflict"
+
 DEFAULT_TUNING = {
     # 模拟器分辨率
     "screen_width": 1600,
@@ -588,4 +684,21 @@ DEFAULT_REGULAR_SCORES_SETTINGS = {
         "config": DEFAULT_TUNING["ocr_config"],
         "timeout": DEFAULT_TUNING["ocr_timeout"],
     },
+}
+
+# 测试成绩登记的出厂设置：识别阈值 + 是否连答题卡一起认
+DEFAULT_SCAN_SETTINGS = {
+    "recognize": {
+        "confThreshold": SCAN_CONF_DEFAULT,
+        "inset": SCAN_INSET_DEFAULT,
+        "answerInset": SCAN_ANSWER_INSET_DEFAULT,
+        "readAnswers": True,
+    },
+}
+
+# 测试成绩登记的设置范围（字段少，单独一张表）
+SCAN_FIELD_LIMITS = {
+    "recognize.confThreshold": (0.5, 0.999, 0.005, 3, ""),
+    "recognize.inset": (0.0, 0.3, 0.01, 2, ""),
+    "recognize.answerInset": (0.0, 0.3, 0.01, 2, ""),
 }

@@ -1,19 +1,24 @@
 # ================================================================== #
 # @Author: Fantasy_Silence                                           #
-# @Time: 2026-11-24                                                  #
+# @Time: 2026-12-08                                                  #
 # @IDE: Visual Studio Code & PyCharm                                 #
 # @Python: 3.12.7                                                    #
 # ================================================================== #
-# @Description: 测试成绩登记工具（占位）：只提供骨架，不接真实接口      #
+# @Description: 测试成绩登记工具：扫描得分表 → 逐页复核 → 导出 Excel   #
 # ================================================================== #
-# 这一版不写假数据、不弹假成功；check 明确返回 available=false。
-# 后续接真实成绩接口时，只需要在 actions.py 增加动作、在 View.vue 接表单。
+# 当前实现：
+#   1. 上传试卷第一页的扫描件（一张 = 一份卷）；
+#   2. 后台逐张识别：定位左右黑条 → 切出 5 个分值格 + 20 个答案格；
+#   3. 左侧栏显示识别结果，右侧栏显示原图与定位框，老师可逐格改；
+#   4. 确认后导出 Excel（明细 + 答题卡 + 汇总）。
+# 识别模型是用户自己训练的 CNN（见 pipeline/cnn.py 与 assets/*.pkl）。
 
 from __future__ import annotations
 
-from scikit import const
 from scikit.platform.registry import ToolManifest
-from scikit.platform.schema import SettingsSchema
+
+from .actions import HANDLERS
+from .schema import SCHEMA
 
 MANIFEST = ToolManifest(
     id="exam_scores",
@@ -21,22 +26,17 @@ MANIFEST = ToolManifest(
     description_key="examScores.description",
     icon="exam",
     order=30,
-    version="0.0.0",
-    schema=SettingsSchema(version=const.SETTINGS_SCHEMA_VERSION, groups=[]),
-    actions=[{"id": "check", "labelKey": "examScores.action.check"}],
+    version="1.0.0",
+    schema=SCHEMA,
+    actions=[
+        {"id": "check", "labelKey": "examScores.action.check"},
+        {"id": "set_answer_key", "labelKey": "examScores.action.setKey"},
+        {"id": "pick_files", "labelKey": "examScores.action.pickFiles"},
+        {"id": "start_recognize", "labelKey": "examScores.action.recognize"},
+        {"id": "start_export", "labelKey": "examScores.action.export"},
+    ],
 )
 
-
-def check_action(payload: dict, ctx) -> dict:
-    """明确告诉前端“尚未实现”，避免占位页被误解为可用。"""
-
-    return {
-        "available": False,
-        "reason": "NOT_IMPLEMENTED",
-        "message": "测试成绩登记功能尚未实现",
-        "planned": ["导入测试成绩", "按班级登记分数", "缺考与缓考标记", "导出成绩单"],
-    }
-
-
-HANDLERS = {"check": check_action}
 LEGACY = None
+
+__all__ = ["HANDLERS", "LEGACY", "MANIFEST", "SCHEMA"]

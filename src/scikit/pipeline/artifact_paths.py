@@ -36,6 +36,9 @@ class ArtifactPaths:
         # 平时成绩登记：导出的 Excel 与抓取截图
         self.score_output_dir = self.resources_dir / const.SCORE_OUTPUT_DIR_NAME
         self.score_shots_dir = self.resources_dir / const.SCORE_SHOTS_DIR_NAME
+        # 测试成绩登记：上传的扫描件原图与导出的 Excel
+        self.scan_pages_dir = self.resources_dir / const.SCAN_PAGES_DIR_NAME
+        self.scan_output_dir = self.resources_dir / const.SCAN_OUTPUT_DIR_NAME
 
         # 应用私有目录：设置、会话、探针图、缩略图、OCR 临时图
         self.scikit_dir = self.root / const.SCIKIT_DIR_NAME
@@ -57,6 +60,8 @@ class ArtifactPaths:
             self.word_output_dir,
             self.score_output_dir,
             self.score_shots_dir,
+            self.scan_pages_dir,
+            self.scan_output_dir,
             self.settings_dir,
             self.sessions_dir,
             self.probe_dir,
@@ -144,6 +149,22 @@ class ArtifactPaths:
         """一次抓取的截图目录：resources/score_shots/<批次id>/。"""
 
         folder = self.score_shots_dir / self.safe_name(batch_id, "批次号")
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def scan_path(self, filename: str) -> Path:
+        """测试成绩 Excel 输出路径；只接受文件名，自动补 .xlsx。"""
+
+        name = self.safe_filename(filename)
+        if not name.lower().endswith(const.XLSX_SUFFIX):
+            name += const.XLSX_SUFFIX
+        self.scan_output_dir.mkdir(parents=True, exist_ok=True)
+        return self.scan_output_dir / name
+
+    def scan_page_dir(self, batch_id: str) -> Path:
+        """一批扫描件的原图目录：resources/scan_pages/<批次id>/。"""
+
+        folder = self.scan_pages_dir / self.safe_name(batch_id or "扫描批次", "批次号")
         folder.mkdir(parents=True, exist_ok=True)
         return folder
 

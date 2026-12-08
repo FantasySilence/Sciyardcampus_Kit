@@ -54,6 +54,18 @@ def web_dir() -> Path:
     return _bundle_dir() / const.WEB_DIR_NAME / const.WEB_DIST_DIR_NAME
 
 
+def assets_dir() -> Path:
+    """
+    随代码一起发布的只读模型文件（手写数字/字母 CNN 权重）所在目录。
+
+    源码运行时是 src/scikit/assets；打包后由 spec 的 datas 带进 _internal/scikit/assets。
+    """
+
+    if is_frozen():
+        return _bundle_dir() / "scikit" / const.ASSETS_DIR_NAME
+    return Path(__file__).resolve().parent / const.ASSETS_DIR_NAME
+
+
 def appdata_dir() -> Path:
     """用户级配置目录：%APPDATA%/Sciyardcampus_Kit，其它平台退回 ~/.sciyardcampus_kit。"""
 
